@@ -7,6 +7,10 @@ sample, and compares seven models on the same audio.
 
 Live app: <https://esc50-sound-classifier.streamlit.app>
 
+![The deployed app on the Predict page: a dataset clip loaded, the waveform it hears, the model's metrics and the top prediction](docs/deployed.png)
+
+The screenshot above is the deployed app, not a local run.
+
 Pages: **Predict** (upload, microphone, random dataset clip) · **Batch** (files or six dataset
 clips at once, CSV out) · **Data and analytics** · **Clustering** · **Model comparison** ·
 **Embedding map** · **About**.
