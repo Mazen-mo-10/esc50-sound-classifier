@@ -561,7 +561,7 @@ def page_predict() -> None:
     rows = st.session_state.get("compare_rows")
     if rows and st.session_state.get("compare_for") == filename:
         st.markdown("#### Every model on this clip")
-        st.markdown('<p class="muted">The same five seconds through all eight models, with each '
+        st.markdown('<p class="muted">The same five seconds through all seven models, with each '
                     'model\'s measured latency and peak memory. The two frozen AudioSet encoders '
                     'lead the hand-crafted features by a wide margin, which is what pretraining '
                     'buys.</p>',

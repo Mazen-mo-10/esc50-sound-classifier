@@ -105,8 +105,8 @@ committed.
 | artifacts/labels.json | 0.00 MB |
 
 `artifacts/metrics.json` is the single source of every number in the app: per-fold
-accuracy, per-class precision/recall/F1 and the full confusion matrix for all eight
-models. Nothing in the interface is typed in by hand.
+accuracy, per-class precision/recall/F1 and the full confusion matrix for all seven
+models in the app, and for the baseline in the appendix. Nothing in the interface is typed in by hand.
 
 ## Reproduce the numbers
 
