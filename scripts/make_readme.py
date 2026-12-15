@@ -138,6 +138,9 @@ along with the waveform (with the 5 s window marked) and the log-mel spectrogram
 
 {table(res_rows, ["model", "family", "accuracy", "std", "macro F1", "training time", "inference / clip", "peak RAM"])}
 
+Gaussian NB's probabilities are badly calibrated, so its confidence is not comparable to the
+other models; its accuracy is the second lowest measured here.
+
 Peak RAM is the whole-process peak measured on one clip at a time, and it includes
 about 440 MB of Python, numpy, librosa and scikit-learn baseline that every model
 pays. Both pretrained encoders end up around 1 GB; the classical models and the

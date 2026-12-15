@@ -82,6 +82,9 @@ Official ESC-50 folds 1-5; each model is fitted on four folds and scored on the 
 | Gaussian Naive Bayes | classical | 41.0% | ± 2.3 | 0.368 | 0 s | < 0.01 s | 443 MB |
 | K-Nearest Neighbours (k=5) | classical | 40.8% | ± 1.4 | 0.385 | 0 s | < 0.01 s | 456 MB |
 
+Gaussian NB's probabilities are badly calibrated, so its confidence is not comparable to the
+other models; its accuracy is the second lowest measured here.
+
 Peak RAM is the whole-process peak measured on one clip at a time, and it includes
 about 440 MB of Python, numpy, librosa and scikit-learn baseline that every model
 pays. Both pretrained encoders end up around 1 GB; the classical models and the
