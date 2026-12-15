@@ -34,7 +34,10 @@ def table(rows, header):
 def main() -> None:
     m = json.loads(METRICS_JSON.read_text())
     bench = {b["model"]: b for b in json.loads(BENCH.read_text())} if BENCH.is_file() else {}
-    models = sorted(m["models"].values(), key=lambda x: -x["accuracy_mean"])
+    hidden = {"Small CNN (log-mel)"}
+    models = sorted([x for x in m["models"].values() if x["name"] not in hidden],
+                    key=lambda x: -x["accuracy_mean"])
+    cnn_rows = [x for x in m["models"].values() if x["name"] in hidden]
 
     slug_of = {
         "K-Nearest Neighbours (k=5)": "knn", "Logistic Regression": "logreg",
@@ -64,9 +67,12 @@ def main() -> None:
 Fifty-class environmental sound classification on the full ESC-50 dataset
 ({m['dataset']['clips']} clips, {m['dataset']['classes']} classes, 5-second recordings), with a
 Streamlit app that classifies an uploaded clip, a recorded one or a random dataset
-sample, and compares eight models on the same audio.
+sample, and compares seven models on the same audio.
 
-Live pages: **Predict** · **Batch** · **Data and analytics** · **Model comparison** ·
+Live app: <https://esc50-sound-classifier.streamlit.app>
+
+Pages: **Predict** (upload, microphone, random dataset clip) · **Batch** (files or six dataset
+clips at once, CSV out) · **Data and analytics** · **Clustering** · **Model comparison** ·
 **Embedding map** · **About**.
 
 ## What is in here
@@ -165,6 +171,20 @@ python scripts/benchmark_inference.py  # per-clip latency and peak RAM
 python scripts/build_app_assets.py     # sample clips, UMAP array, dataset summary
 python scripts/make_readme.py          # regenerates this file from metrics.json
 ```
+
+## Appendix: the from-scratch CNN baseline
+
+{table([[c["name"], c["kind"], f"{c['accuracy_mean'] * 100:.1f}% +/- {c['accuracy_std'] * 100:.1f}",
+          round(c["f1_macro_mean"], 3), round(c["runtime_s"]), c.get("artifact_mb")]
+         for c in cnn_rows],
+        ["model", "family", "accuracy", "macro F1", "training time (s)", "artifact (MB)"])}
+
+A three-block CNN (about 27k parameters) trained from scratch on the log-mel images for 40
+epochs, scored on the same five folds. It is kept in the repository as the honest
+from-scratch baseline and it is deliberately not surfaced in the app: on 50 classes with
+1600 training clips it is far behind the pretrained encoders, and the app is about the
+comparison that matters. Its training script, cross-validation output and model file are
+all here so the number stays reproducible.
 
 ## Caveats
 

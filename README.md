@@ -3,9 +3,12 @@
 Fifty-class environmental sound classification on the full ESC-50 dataset
 (2000 clips, 50 classes, 5-second recordings), with a
 Streamlit app that classifies an uploaded clip, a recorded one or a random dataset
-sample, and compares eight models on the same audio.
+sample, and compares seven models on the same audio.
 
-Live pages: **Predict** · **Batch** · **Data and analytics** · **Model comparison** ·
+Live app: <https://esc50-sound-classifier.streamlit.app>
+
+Pages: **Predict** (upload, microphone, random dataset clip) · **Batch** (files or six dataset
+clips at once, CSV out) · **Data and analytics** · **Clustering** · **Model comparison** ·
 **Embedding map** · **About**.
 
 ## What is in here
@@ -74,7 +77,6 @@ Official ESC-50 folds 1-5; each model is fitted on four folds and scored on the 
 | Random Forest (300 trees) | classical | 55.5% | ± 1.5 | 0.524 | 47 s | 0.01 s | 759 MB |
 | Gaussian Naive Bayes | classical | 41.0% | ± 2.3 | 0.368 | 0 s | < 0.01 s | 443 MB |
 | K-Nearest Neighbours (k=5) | classical | 40.8% | ± 1.4 | 0.385 | 0 s | < 0.01 s | 456 MB |
-| Small CNN (log-mel) | deep | 37.4% | ± 6.6 | 0.347 | 1102 s | < 0.01 s | 455 MB |
 
 Peak RAM is the whole-process peak measured on one clip at a time, and it includes
 about 440 MB of Python, numpy, librosa and scikit-learn baseline that every model
@@ -123,6 +125,19 @@ python scripts/benchmark_inference.py  # per-clip latency and peak RAM
 python scripts/build_app_assets.py     # sample clips, UMAP array, dataset summary
 python scripts/make_readme.py          # regenerates this file from metrics.json
 ```
+
+## Appendix: the from-scratch CNN baseline
+
+| model | family | accuracy | macro F1 | training time (s) | artifact (MB) |
+|---|---|---|---|---|---|
+| Small CNN (log-mel) | deep | 37.4% +/- 6.6 | 0.347 | 1102 | 0.11 |
+
+A three-block CNN (about 27k parameters) trained from scratch on the log-mel images for 40
+epochs, scored on the same five folds. It is kept in the repository as the honest
+from-scratch baseline and it is deliberately not surfaced in the app: on 50 classes with
+1600 training clips it is far behind the pretrained encoders, and the app is about the
+comparison that matters. Its training script, cross-validation output and model file are
+all here so the number stays reproducible.
 
 ## Caveats
 

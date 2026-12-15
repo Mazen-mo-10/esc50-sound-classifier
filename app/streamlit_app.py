@@ -58,7 +58,10 @@ MODEL_INFO = {
             "blurb": "Gaussian naive Bayes on the hand-crafted features."},
 }
 DEEP = {"ast", "panns", "cnn"}
-FEATURE_KEYS = ["ast", "panns", "svm", "logreg", "rf", "cnn", "knn", "gnb"]
+FEATURE_KEYS = ["ast", "panns", "svm", "logreg", "rf", "knn", "gnb"]
+# the from-scratch CNN stays reproducible in the repo (results/, README appendix)
+# but is not surfaced in the app
+HIDDEN_MODELS = {"Small CNN (log-mel)"}
 
 CSS = """
 <style>
@@ -116,7 +119,20 @@ st.markdown(CSS, unsafe_allow_html=True)
 # ------------------------------------------------------------------ data
 @st.cache_data(show_spinner=False)
 def load_metrics() -> dict:
-    return json.loads((ARTIFACT_DIR / "metrics.json").read_text())
+    metrics = json.loads((ARTIFACT_DIR / "metrics.json").read_text())
+    metrics["models"] = {k: v for k, v in metrics["models"].items()
+                         if v["name"] not in HIDDEN_MODELS}
+    return metrics
+
+
+@st.cache_data(show_spinner=False)
+def load_clustering() -> dict:
+    return json.loads((ARTIFACT_DIR / "clustering.json").read_text())
+
+
+@st.cache_data(show_spinner=False)
+def load_insights() -> dict:
+    return json.loads((ARTIFACT_DIR / "insights.json").read_text())
 
 
 @st.cache_data(show_spinner=False)
@@ -523,10 +539,10 @@ def page_predict() -> None:
 
         st.markdown("#### Same clip, every model")
         st.markdown('<p class="muted">Comparing models on the identical 5 seconds is the whole '
-                    'point of the picker: the two pretrained encoders are compared with a CNN '
-                    'trained from scratch and with the classical baselines.</p>',
+                    'point of the picker: the two pretrained encoders sit next to the classical '
+                    'baselines on the very same signal.</p>',
                     unsafe_allow_html=True)
-        if st.button("Compare all 8 models", width="stretch"):
+        if st.button("Compare all 7 models", width="stretch"):
             rows = []
             progress = st.progress(0.0, text="running models")
             for i, slug in enumerate(FEATURE_KEYS):
@@ -547,7 +563,8 @@ def page_predict() -> None:
         st.markdown("#### Every model on this clip")
         st.markdown('<p class="muted">The same five seconds through all eight models, with each '
                     'model\'s measured latency and peak memory. The two frozen AudioSet encoders '
-                    'lead; the from-scratch CNN trails, which is what pretraining buys.</p>',
+                    'lead the hand-crafted features by a wide margin, which is what pretraining '
+                    'buys.</p>',
                     unsafe_allow_html=True)
         st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
@@ -556,28 +573,45 @@ def page_batch() -> None:
     header("Batch", "Classify many clips at once and download the results as a CSV.")
     files = st.file_uploader("Drop several clips", type=["wav", "mp3", "flac", "ogg", "m4a"],
                              accept_multiple_files=True, label_visibility="collapsed")
+    left, right = st.columns([1, 1])
+    with left:
+        if st.button("Load 6 sample clips from the dataset", width="stretch"):
+            st.session_state["batch_samples"] = random.sample(load_samples(), 6)
+    with right:
+        if st.button("Clear the batch", width="stretch"):
+            st.session_state.pop("batch_samples", None)
+            st.session_state.pop("batch_rows", None)
     picked = st.multiselect("Models to run", FEATURE_KEYS, default=["ast"],
                             format_func=lambda s: MODEL_INFO[s]["label"])
-    if not files:
+
+    sources = []
+    if files:
+        sources = [(f.name, f.getvalue()) for f in files]
+    elif st.session_state.get("batch_samples"):
+        sources = [(row["file"], (SAMPLES_DIR / row["file"]).read_bytes())
+                   for row in st.session_state["batch_samples"]]
+
+    if not sources:
         st.markdown('<div class="card"><div class="label">nothing loaded yet</div>'
-                    '<div class="muted">Drop files above, pick the models, press Run. Each row in '
-                    'the CSV is one file and one model, with the top-1 class, its confidence and '
-                    'the next two candidates.</div></div>', unsafe_allow_html=True)
+                    '<div class="muted">Drop files above, or load six dataset clips with one '
+                    'button and run those. Each row in the CSV is one file and one model, with the '
+                    'top-1 class, its confidence and the next two candidates.</div></div>',
+                    unsafe_allow_html=True)
         return
-    st.markdown(f'<p class="muted">{len(files)} file(s) · models: '
+    st.markdown(f'<p class="muted">{len(sources)} clip(s) loaded. Models: '
                 f'{", ".join(MODEL_INFO[s]["label"] for s in picked) if picked else "none selected"}</p>',
                 unsafe_allow_html=True)
 
     if st.button("Run batch", type="primary", disabled=not picked):
         rows, errors = [], []
         progress = st.progress(0.0, text="starting")
-        for i, up in enumerate(files):
+        for i, (name, data) in enumerate(sources):
             try:
-                clip = make_clip(up.getvalue())
+                clip = make_clip(data)
                 for slug in picked:
                     res = run_model(slug, clip)
                     rows.append({
-                        "file": up.name,
+                        "file": name,
                         "model": res["label"],
                         "top 1": res["top1"],
                         "confidence %": round(res["top1_conf"] * 100, 1),
@@ -587,19 +621,19 @@ def page_batch() -> None:
                         "3rd %": round(res["top5"][2][1] * 100, 1),
                         "latency ms": round(res["latency_ms"]),
                     })
-            except Exception as exc:            # one broken file must not kill the batch
-                errors.append(f"{up.name}: {exc}")
-            progress.progress((i + 1) / len(files), text=f"{i + 1} / {len(files)} files")
+            except Exception as exc:
+                errors.append(f"{name}: {exc}")
+            progress.progress((i + 1) / len(sources), text=f"{i + 1} / {len(sources)} clips")
         progress.empty()
         st.session_state["batch_rows"] = rows
         st.session_state["batch_errors"] = errors
-        st.session_state["batch_files"] = len(files)
+        st.session_state["batch_files"] = len(sources)
         st.session_state["batch_models"] = len(picked)
 
     rows = st.session_state.get("batch_rows", [])
     errors = st.session_state.get("batch_errors", [])
     if errors:
-        st.warning("Some files could not be read:\n\n" + "\n".join(f"- {e}" for e in errors))
+        st.warning("Some files could not be read: " + "; ".join(errors))
     if not rows:
         return
 
@@ -614,14 +648,14 @@ def page_batch() -> None:
     st.markdown("#### Export")
     csv = table.to_csv(index=False).encode("utf-8")
     st.download_button(
-        label=f"Download all results (CSV) · {len(table)} rows",
+        label=f"Download all results (CSV) - {len(table)} rows",
         data=csv,
         file_name="esc50_batch_results.csv",
         mime="text/csv",
         key="batch_csv_download",
     )
     st.markdown(f'<p class="muted">{len(table)} rows from '
-                f'{st.session_state.get("batch_files", 0)} file(s) and '
+                f'{st.session_state.get("batch_files", 0)} clip(s) and '
                 f'{st.session_state.get("batch_models", 0)} model(s). Running another batch '
                 f'replaces this table and the file behind the button.</p>',
                 unsafe_allow_html=True)
@@ -669,6 +703,37 @@ def page_analytics() -> None:
     with b:
         st.plotly_chart(fig_class_f1(chosen), width="stretch",
                         config={"displayModeBar": False})
+
+    insights = load_insights()
+    st.markdown("#### What the sounds look like, class by class")
+    st.markdown('<p class="muted">Mean log-mel band energy for every class, averaged over its 40 '
+                'clips. Bright rows are classes with energy in those bands; the shape is what the '
+                'classical models see first.</p>', unsafe_allow_html=True)
+    fig_spec = go.Figure(go.Heatmap(
+        z=[row["mean"] for row in insights["spectra"]],
+        x=insights["mel_bands"], y=[row["class"] for row in insights["spectra"]],
+        colorscale="Viridis", colorbar=dict(title="dB", thickness=10),
+        hovertemplate="%{y}<br>band %{x}: %{z:.0f} dB<extra></extra>"))
+    fig_spec.update_layout(height=620, margin=dict(l=8, r=8, t=10, b=8),
+                           plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
+                           xaxis=dict(title="mel band", tickfont=dict(size=8)),
+                           yaxis=dict(tickfont=dict(size=8), autorange="reversed"))
+    st.plotly_chart(fig_spec, width="stretch", config={"displayModeBar": False})
+
+    st.markdown("#### What the random forest leans on")
+    imp = insights["importance"]
+    fig_imp = go.Figure(go.Bar(x=[i["importance"] for i in imp][::-1],
+                               y=[i["feature"] for i in imp][::-1], orientation="h",
+                               marker_color="#818CF8"))
+    fig_imp.update_layout(height=460, margin=dict(l=8, r=8, t=10, b=8), showlegend=False,
+                          plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
+                          xaxis=dict(title="importance", gridcolor="rgba(255,255,255,.06)"),
+                          yaxis=dict(tickfont=dict(size=9)))
+    st.plotly_chart(fig_imp, width="stretch", config={"displayModeBar": False})
+    st.markdown('<p class="muted">The twenty most used features of the random forest, measured on '
+                'the model trained on all 2000 clips. Spectral flux and loudness measures carry '
+                'much of the signal, which matches how much the classical models struggle with '
+                'classes that differ mainly in pitch.</p>', unsafe_allow_html=True)
 
 
 def page_comparison() -> None:
@@ -732,6 +797,102 @@ def page_embedding() -> None:
                 unsafe_allow_html=True)
 
 
+def page_clustering() -> None:
+    header("Clustering",
+           "k-means on the hand-crafted features, with no labels involved, then compared against "
+           "the true classes. This is the unsupervised view: what the features group into on "
+           "their own.")
+    data = load_clustering()
+    c1, c2, c3, c4 = st.columns(4)
+    c1.markdown(card("silhouette", f"{data['silhouette']:.3f}",
+                     "how tight and separated the clusters are"), unsafe_allow_html=True)
+    c2.markdown(card("adjusted Rand", f"{data['ari']:.3f}",
+                     "1.0 would mean the clusters are the classes"), unsafe_allow_html=True)
+    c3.markdown(card("normalised MI", f"{data['nmi']:.3f}",
+                     "how much class information the clusters carry"), unsafe_allow_html=True)
+    c4.markdown(card("purity", f"{data['purity'] * 100:.1f}%",
+                     "clips that fall in a cluster led by their own class"), unsafe_allow_html=True)
+    st.markdown(
+        '<div class="card"><div class="label">what this says</div>'
+        '<div class="muted" style="line-height:1.75">The features do not fall into 50 clean '
+        'islands on their own. A silhouette of '
+        f'{data["silhouette"]:.3f} is close to zero, and purity of {data["purity"] * 100:.0f}% '
+        'means most clusters are a mix of several classes. That is the honest result and it is '
+        'why the project is supervised: the same 176 numbers that cluster weakly reach 60% '
+        'accuracy once a model is told which class each clip belongs to. The embedding map page '
+        'shows the opposite picture from the pretrained encoder, where the classes do separate.'
+        '</div></div>', unsafe_allow_html=True)
+
+    st.markdown("#### The 2000 clips in the space of their features")
+    colour_by = st.radio("Colour the points by", ["cluster (k-means)", "true class"],
+                         horizontal=True, label_visibility="collapsed")
+    groups = data["cluster"] if colour_by.startswith("cluster") else data["label"]
+    names = class_names()
+    x, y = np.array(data["x"]), np.array(data["y"])
+    fig = go.Figure()
+    for g in sorted(set(groups)):
+        mask = np.array(groups) == g
+        label = f"cluster {g}" if colour_by.startswith("cluster") else names[g]
+        fig.add_trace(go.Scattergl(
+            x=x[mask], y=y[mask], mode="markers", name=label,
+            marker=dict(size=4, opacity=.8, color=PALETTE[g % len(PALETTE)], line=dict(width=0)),
+            hovertemplate=f"{label}<extra></extra>",
+        ))
+    fig.update_layout(height=560, margin=dict(l=8, r=8, t=10, b=8),
+                      plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
+                      legend=dict(font=dict(size=8), itemsizing="constant",
+                                  orientation="v", x=1.01, y=1, xanchor="left"),
+                      xaxis=dict(title=f"PC1 ({data['explained_variance'][0] * 100:.0f}% of variance)",
+                                 gridcolor="rgba(255,255,255,.05)"),
+                      yaxis=dict(title=f"PC2 ({data['explained_variance'][1] * 100:.0f}% of variance)",
+                                 gridcolor="rgba(255,255,255,.05)"))
+    st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+    st.markdown('<p class="muted">Two principal components keep '
+                f'{(sum(data["explained_variance"]) * 100):.0f}% of the variance, so this is a '
+                'flattened view of a 176-dimensional space; clusters that look mixed here are '
+                'genuinely mixed.</p>', unsafe_allow_html=True)
+
+    st.markdown("#### Choosing k")
+    diag = data["diagnostics"]
+    fig2 = go.Figure()
+    fig2.add_trace(go.Scatter(x=[d["k"] for d in diag], y=[d["inertia"] for d in diag],
+                              mode="lines+markers", name="inertia (lower is tighter)",
+                              line=dict(color="#818CF8")))
+    fig2.add_trace(go.Scatter(x=[d["k"] for d in diag], y=[d["silhouette"] for d in diag],
+                              mode="lines+markers", name="silhouette",
+                              line=dict(color="#5EEAD4"), yaxis="y2"))
+    fig2.update_layout(height=340, margin=dict(l=8, r=8, t=10, b=8),
+                       plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
+                       legend=dict(font=dict(size=10)),
+                       xaxis=dict(title="k (number of clusters)", gridcolor="rgba(255,255,255,.06)"),
+                       yaxis=dict(title="inertia", gridcolor="rgba(255,255,255,.06)"),
+                       yaxis2=dict(title="silhouette", overlaying="y", side="right",
+                                   showgrid=False))
+    st.plotly_chart(fig2, width="stretch", config={"displayModeBar": False})
+    st.markdown('<p class="muted">Inertia always falls as k grows, so it cannot pick k by itself. '
+                'The silhouette peaks at a handful of broad clusters and slides towards zero by '
+                'k=50, which is the same message as the cards above: the features support a few '
+                'rough groupings, not fifty clean ones.</p>', unsafe_allow_html=True)
+
+    st.markdown("#### What each cluster is made of")
+    comp = sorted(data["compositions"], key=lambda c: -c["size"])
+    rows = []
+    for c in comp[:20]:
+        top = c["top"][0] if c["top"] else None
+        rows.append({
+            "cluster": c["cluster"],
+            "clips": c["size"],
+            "leading class": top["class"] if top else "-",
+            "share of cluster": f"{top['share'] * 100:.0f}%" if top else "-",
+            "also contains": ", ".join(f"{t['class']} ({t['count']})" for t in c["top"][1:]) or "-",
+        })
+    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+    st.markdown('<p class="muted">The twenty largest clusters, with the classes that dominate '
+                'them. A cluster whose leading class holds most of its clips is a class the '
+                'features already isolate; a cluster split evenly between three classes is a set '
+                'of sounds that sound alike to this representation.</p>', unsafe_allow_html=True)
+
+
 def page_about() -> None:
     header("About", "Fifty-class environmental sound classification on the full ESC-50 dataset.")
     metrics = load_metrics()
@@ -740,9 +901,9 @@ def page_about() -> None:
         '<div style="color:#E8EDF9;line-height:1.75">A pattern-recognition project that classifies '
         '5-second environmental recordings into 50 classes, from <i>dog</i> and <i>rain</i> to '
         '<i>chainsaw</i> and <i>church bells</i>. It compares five classical classifiers on '
-        'hand-crafted audio features with three deep models: two pretrained on AudioSet and used '
-        'frozen, one trained from scratch on the spectrograms. Every number on this site was '
-        'measured on the official five folds of ESC-50.</div></div>', unsafe_allow_html=True)
+        'hand-crafted audio features with two deep models pretrained on AudioSet and used frozen. '
+        'Every number on this site was measured on the official five folds of ESC-50.'
+        '</div></div>', unsafe_allow_html=True)
 
     st.markdown("#### Measured results")
     rows = [{"model": r["name"], "family": r["kind"],
@@ -756,9 +917,8 @@ def page_about() -> None:
         'The two pretrained encoders were trained on AudioSet, which contains most of the ESC-50 '
         'classes and is built from YouTube audio while ESC-50 comes from Freesound. Overlap with '
         'their pretraining data was not checked, so <b>the two deep scores are upper bounds</b>, '
-        'not a clean measure of generalisation. The small CNN is the only from-scratch deep model: '
-        'about 27k parameters, 40 epochs on one CPU core, no pretraining. Its accuracy is the '
-        'honest cost of that choice, and it is why the pretrained numbers mean something.'
+        'not a clean measure of generalisation. What they buy over the hand-crafted features is '
+        'the point of the comparison: 95% against 60% on the same clips and the same folds.'
         '</div></div>', unsafe_allow_html=True)
 
     st.markdown("#### Team")
@@ -786,8 +946,8 @@ def page_about() -> None:
         'standard deviations, 20 MFCCs and 20 delta-MFCCs with their deviations, six spectral '
         'descriptors, spectral flux and two quality measures. Standardisation is fitted inside each '
         'training fold only.<br><br>'
-        '<b>Deep models.</b> A 64×128 log-mel image for the small CNN, and the frozen AST and '
-        'PANNs CNN14 encoders with a logistic regression on their embeddings.<br><br>'
+        '<b>Deep models.</b> The frozen AST and PANNs CNN14 encoders, each with a logistic '
+        'regression trained on its embeddings.<br><br>'
         '<b>Protocol.</b> Official folds 1-5, out-of-fold predictions, identical for every model, '
         'so the comparison is fair.'
         '</div></div>', unsafe_allow_html=True)
@@ -797,7 +957,6 @@ def page_about() -> None:
 python scripts/build_features.py   # 176 features per clip
 python scripts/build_mel.py        # log-mel images for the CNN
 python scripts/train_classical.py  # kNN, logistic regression, SVM, random forest, naive Bayes
-python scripts/train_cnn.py        # small CNN, 5 folds + full-data model
 python scripts/extract_ast.py      # frozen AST embeddings
 python scripts/train_ast_head.py   # head on the AST embeddings
 python scripts/extract_panns.py    # frozen PANNs CNN14 embeddings
@@ -813,6 +972,7 @@ PAGES = {
     "Predict": page_predict,
     "Batch": page_batch,
     "Data and analytics": page_analytics,
+    "Clustering": page_clustering,
     "Model comparison": page_comparison,
     "Embedding map": page_embedding,
     "About": page_about,
@@ -823,7 +983,7 @@ def main() -> None:
     st.sidebar.markdown('<div style="font-size:1.15rem;font-weight:600;letter-spacing:-.02em">'
                         'ESC-50 Sound Lab</div>'
                         '<div class="muted" style="margin-bottom:1.1rem">50 classes · 2000 clips · '
-                        '8 models</div>', unsafe_allow_html=True)
+                        '7 models</div>', unsafe_allow_html=True)
     requested = st.query_params.get("page")
     default = list(PAGES).index(requested) if requested in PAGES else 0
     choice = st.sidebar.radio("Page", list(PAGES), index=default, label_visibility="collapsed")
