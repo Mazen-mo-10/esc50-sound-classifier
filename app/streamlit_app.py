@@ -28,6 +28,10 @@ if str(ROOT) not in sys.path:
 from src.config import ARTIFACT_DIR, DURATION, MODEL_DIR, RESULTS_DIR, SR  # noqa: E402
 from src.features import extract_features, prepare_audio  # noqa: E402
 
+class ModelUnavailable(RuntimeError):
+    """A model file could not be loaded on this machine."""
+
+
 APP_DIR = Path(__file__).resolve().parent
 SAMPLES_DIR = APP_DIR / "samples"
 
@@ -171,11 +175,22 @@ def model_row(slug: str) -> dict:
     raise KeyError(name)
 
 
+def _guarded(label: str, loader):
+    try:
+        return loader()
+    except Exception as exc:                      # a broken artifact must not show a traceback
+        raise ModelUnavailable(
+            f"{label} could not be loaded on this machine ({type(exc).__name__}). "
+            f"The other models still work; this one needs its saved file to match the "
+            f"installed scikit-learn version.") from exc
+
+
 @st.cache_resource(show_spinner=False)
 def get_classical(slug: str):
     import joblib
 
-    return joblib.load(MODEL_DIR / f"{slug}.joblib")
+    return _guarded(MODEL_INFO[slug]["label"],
+                    lambda: joblib.load(MODEL_DIR / f"{slug}.joblib"))
 
 
 @st.cache_resource(show_spinner=False)
@@ -185,32 +200,36 @@ def get_cnn():
     torch.set_num_threads(1)
     from src.deep import small_cnn
 
-    ckpt = torch.load(MODEL_DIR / "cnn.pt", map_location="cpu", weights_only=False)
-    model = small_cnn(ckpt["n_classes"])
-    model.load_state_dict(ckpt["state_dict"])
-    model.eval()
-    return model
+    def _load():
+        ckpt = torch.load(MODEL_DIR / "cnn.pt", map_location="cpu", weights_only=False)
+        net = small_cnn(ckpt["n_classes"])
+        net.load_state_dict(ckpt["state_dict"])
+        net.eval()
+        return net
+
+    return _guarded("Small CNN (log-mel)", _load)
 
 
 @st.cache_resource(show_spinner=False)
 def get_ast():
     from src.deep import load_ast
 
-    return load_ast()
+    return _guarded("AST", load_ast)
 
 
 @st.cache_resource(show_spinner=False)
 def get_panns():
     from src.pretrained import load_panns
 
-    return load_panns()
+    return _guarded("PANNs CNN14", load_panns)
 
 
 @st.cache_resource(show_spinner=False)
 def get_head(slug: str):
     import joblib
 
-    return joblib.load(MODEL_DIR / f"{slug}_head.joblib")
+    return _guarded(f"{MODEL_INFO[slug]['label']} head",
+                    lambda: joblib.load(MODEL_DIR / f"{slug}_head.joblib"))
 
 
 # --------------------------------------------------------------- audio io
@@ -303,11 +322,20 @@ def top_k(probs: np.ndarray, k: int = 5) -> list[tuple[str, float]]:
 
 def run_model(slug: str, clip: Clip) -> dict:
     t0 = time.time()
-    probs = probabilities(slug, clip)
+    base = {"slug": slug, "label": MODEL_INFO[slug]["label"],
+            "family": MODEL_INFO[slug]["family"]}
+    try:
+        probs = probabilities(slug, clip)
+    except ModelUnavailable as exc:
+        return {**base, "error": str(exc), "top1": None, "top1_conf": 0.0,
+                "top5": [], "latency_ms": (time.time() - t0) * 1000}
+    except Exception as exc:                      # anything else, still no traceback on screen
+        return {**base, "error": f"{base['label']} failed on this clip ({type(exc).__name__}).",
+                "top1": None, "top1_conf": 0.0, "top5": [],
+                "latency_ms": (time.time() - t0) * 1000}
     elapsed = (time.time() - t0) * 1000
     ranked = top_k(probs, 5)
-    return {"slug": slug, "label": MODEL_INFO[slug]["label"], "family": MODEL_INFO[slug]["family"],
-            "top1": ranked[0][0], "top1_conf": ranked[0][1], "top5": ranked,
+    return {**base, "top1": ranked[0][0], "top1_conf": ranked[0][1], "top5": ranked,
             "latency_ms": elapsed}
 
 
@@ -325,7 +353,7 @@ def fig_waveform(raw_y: np.ndarray, raw_sr: int, window: float = DURATION) -> go
                                line=dict(color="#5EEAD4", width=1), name="waveform"))
     fig.add_vrect(x0=0, x1=min(window, float(t[-1]) if len(t) else window),
                   fillcolor="rgba(94,234,212,.10)", line_width=0,
-                  annotation_text="the 5 s the model hears", annotation_position="top left",
+                  annotation_text="the 5 s the model hears", annotation_position="top right",
                   annotation_font=dict(size=10, color="#5EEAD4"))
     fig.update_layout(height=170, margin=dict(l=8, r=8, t=26, b=8), showlegend=False,
                       plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
@@ -371,10 +399,15 @@ def fig_confusion(model_name: str) -> go.Figure:
     fig = go.Figure(go.Heatmap(z=norm, x=names, y=names, colorscale="Blues", zmin=0, zmax=1,
                                hovertemplate="true %{y}<br>predicted %{x}<br>%{z:.2f}<extra></extra>",
                                colorbar=dict(title="row share", thickness=10)))
-    fig.update_layout(height=760, margin=dict(l=8, r=8, t=10, b=8),
+    every_other = names[::2]
+    fig.update_layout(height=780, margin=dict(l=10, r=10, t=10, b=10),
                       plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
-                      xaxis=dict(tickfont=dict(size=8), tickangle=-60, title="predicted"),
-                      yaxis=dict(tickfont=dict(size=8), autorange="reversed", title="true class"))
+                      xaxis=dict(tickmode="array", tickvals=every_other, ticktext=every_other,
+                                 tickfont=dict(size=8), tickangle=-45, title="predicted",
+                                 automargin=True),
+                      yaxis=dict(tickmode="array", tickvals=every_other, ticktext=every_other,
+                                 tickfont=dict(size=8), autorange="reversed",
+                                 title="true class", automargin=True))
     return fig
 
 
@@ -420,9 +453,13 @@ def fig_umap(highlight: str | None = None) -> go.Figure:
                       plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
                       legend=dict(font=dict(size=9), itemsizing="constant",
                                   orientation="v", x=1.01, y=1, xanchor="left"),
-                      xaxis=dict(showgrid=False, zeroline=False, showticklabels=False,
+                      xaxis=dict(title="UMAP 1", showgrid=False, zeroline=False,
+                                 tickfont=dict(size=9), showline=True,
+                                 linecolor="rgba(255,255,255,.18)",
                                  range=[x0 - pad_x, x1 + pad_x], scaleanchor="y", scaleratio=1),
-                      yaxis=dict(showgrid=False, zeroline=False, showticklabels=False,
+                      yaxis=dict(title="UMAP 2", showgrid=False, zeroline=False,
+                                 tickfont=dict(size=9), showline=True,
+                                 linecolor="rgba(255,255,255,.18)",
                                  range=[y0 - pad_y, y1 + pad_y]))
     return fig
 
@@ -431,8 +468,10 @@ def fig_class_f1(model_name: str) -> go.Figure:
     row = load_metrics()["models"][model_name]
     per = sorted(row["per_class"], key=lambda r: r["f1"])
     fig = go.Figure(go.Bar(x=[r["f1"] for r in per], y=[r["class"] for r in per],
-                           orientation="h", marker=dict(color=[r["f1"] for r in per],
-                                                        colorscale="Teal", cmin=0, cmax=1)))
+                           orientation="h",
+                           marker=dict(color=[r["f1"] for r in per], cmin=0, cmax=1,
+                                       colorscale=[[0.0, "#1F3B4D"], [0.5, "#2F9E8F"],
+                                                   [1.0, "#5EEAD4"]])))
     fig.update_layout(height=760, margin=dict(l=8, r=8, t=10, b=8), showlegend=False,
                       plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
                       xaxis=dict(title="F1 on the pooled out-of-fold predictions", range=[0, 1],
@@ -493,6 +532,9 @@ def page_predict() -> None:
 
         clip = make_clip(data)
         st.audio(data)
+        if st.button("Clear the loaded clip"):
+            st.session_state.pop("predict_clip", None)
+            st.rerun()
         if raw_note:
             st.markdown(f'<p class="muted">{raw_note}</p>', unsafe_allow_html=True)
 
@@ -527,15 +569,21 @@ def page_predict() -> None:
 
         with st.spinner("running"):
             result = run_model(primary, clip)
-        st.markdown(f'<div class="card"><div class="label">top prediction</div>'
-                    f'<div class="big-pred">{result["top1"]}</div>'
-                    f'<div class="sub">{result["top1_conf"] * 100:.1f}% confidence · '
-                    f'{result["latency_ms"]:.0f} ms for this call (the first call for a model '
-                    f'also loads it, so it reads much slower than the steady-state figure '
-                    f'above)</div></div>',
-                    unsafe_allow_html=True)
-        st.plotly_chart(fig_top5(result["top5"]), width="stretch",
-                        config={"displayModeBar": False})
+        if result.get("error"):
+            st.error(result["error"])
+            st.markdown('<p class="muted">Pick another model from the list above, or use the '
+                        'comparison below: the models that do load still run.</p>',
+                        unsafe_allow_html=True)
+        else:
+            st.markdown(f'<div class="card"><div class="label">top prediction</div>'
+                        f'<div class="big-pred">{result["top1"]}</div>'
+                        f'<div class="sub">{result["top1_conf"] * 100:.1f}% confidence · '
+                        f'{result["latency_ms"]:.0f} ms for this call (the first call for a model '
+                        f'also loads it, so it reads much slower than the steady-state figure '
+                        f'above)</div></div>',
+                        unsafe_allow_html=True)
+            st.plotly_chart(fig_top5(result["top5"]), width="stretch",
+                            config={"displayModeBar": False})
 
         st.markdown("#### Same clip, every model")
         st.markdown('<p class="muted">Comparing models on the identical 5 seconds is the whole '
@@ -548,11 +596,18 @@ def page_predict() -> None:
             for i, slug in enumerate(FEATURE_KEYS):
                 res = run_model(slug, clip)
                 b = load_bench().get(slug, {})
-                rows.append({"model": res["label"], "family": res["family"],
-                             "top 1": res["top1"], "confidence %": round(res["top1_conf"] * 100, 1),
-                             "2nd": res["top5"][1][0], "2nd %": round(res["top5"][1][1] * 100, 1),
-                             "latency (ms)": round(res["latency_ms"]),
-                             "peak RAM (MB)": b.get("peak_rss_mb")})
+                if res.get("error"):
+                    rows.append({"model": res["label"], "family": res["family"],
+                                 "top 1": "unavailable", "confidence %": None,
+                                 "2nd": "-", "2nd %": None,
+                                 "latency (ms)": None, "peak RAM (MB)": b.get("peak_rss_mb")})
+                else:
+                    rows.append({"model": res["label"], "family": res["family"],
+                                 "top 1": res["top1"],
+                                 "confidence %": round(res["top1_conf"] * 100, 1),
+                                 "2nd": res["top5"][1][0], "2nd %": round(res["top5"][1][1] * 100, 1),
+                                 "latency (ms)": round(res["latency_ms"]),
+                                 "peak RAM (MB)": b.get("peak_rss_mb")})
                 progress.progress((i + 1) / len(FEATURE_KEYS), text=f"ran {slug}")
             progress.empty()
             st.session_state["compare_rows"] = rows
@@ -576,7 +631,8 @@ def page_batch() -> None:
     left, right = st.columns([1, 1])
     with left:
         if st.button("Load 6 sample clips from the dataset", width="stretch"):
-            st.session_state["batch_samples"] = random.sample(load_samples(), 6)
+            st.session_state["batch_samples"] = sorted(random.sample(load_samples(), 6),
+                                                       key=lambda r: r["file"])
     with right:
         if st.button("Clear the batch", width="stretch"):
             st.session_state.pop("batch_samples", None)
@@ -610,6 +666,9 @@ def page_batch() -> None:
                 clip = make_clip(data)
                 for slug in picked:
                     res = run_model(slug, clip)
+                    if res.get("error"):
+                        errors.append(f"{name} / {res['label']}: {res['error']}")
+                        continue
                     rows.append({
                         "file": name,
                         "model": res["label"],
@@ -672,7 +731,11 @@ def page_analytics() -> None:
                 unsafe_allow_html=True)
     c2.markdown(card("classes", summary["classes"], "40 clips each"), unsafe_allow_html=True)
     c3.markdown(card("folds", len(summary["folds"]), "official ESC-50 split"), unsafe_allow_html=True)
-    c4.markdown(card("models measured", len(metrics["models"]), "5 classical, 3 deep"),
+    fam = {}
+    for row in metrics["models"].values():
+        fam[row["kind"]] = fam.get(row["kind"], 0) + 1
+    c4.markdown(card("models measured", len(metrics["models"]),
+                     ", ".join(f"{v} {k}" for k, v in sorted(fam.items()))),
                 unsafe_allow_html=True)
 
     st.markdown("#### Class balance")

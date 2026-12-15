@@ -100,7 +100,7 @@ committed.
 | artifacts/models/knn.joblib | 2.72 MB |
 | artifacts/models/logreg.joblib | 0.07 MB |
 | artifacts/models/panns_head.joblib | 0.62 MB |
-| artifacts/models/rf.joblib | 11.36 MB |
+| artifacts/models/rf.joblib | 11.59 MB |
 | artifacts/models/svm.joblib | 3.50 MB |
 | artifacts/labels.json | 0.00 MB |
 

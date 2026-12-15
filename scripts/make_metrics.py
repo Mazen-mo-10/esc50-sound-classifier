@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.config import ARTIFACT_DIR, METRICS_JSON, MODEL_DIR, RESULTS_DIR
+from src.config import ARTIFACT_DIR, ROOT, METRICS_JSON, MODEL_DIR, RESULTS_DIR
 from src.data_io import class_names, describe, load_metadata
 
 SOURCES = {
@@ -30,6 +30,12 @@ def main() -> None:
             print(f"missing {path.name}, skipped")
             continue
         models.update(json.loads(path.read_text())["models"])
+
+    # artifact sizes are read from disk so they can never go stale
+    for model in models.values():
+        artifact = model.get("artifact")
+        if artifact and (ROOT / artifact).is_file():
+            model["artifact_mb"] = round((ROOT / artifact).stat().st_size / 1e6, 2)
 
     rows = sorted(models.values(), key=lambda m: -m["accuracy_mean"])
     artifacts = []

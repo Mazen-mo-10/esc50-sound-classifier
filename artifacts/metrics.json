@@ -15099,7 +15099,7 @@
         ]
       ],
       "artifact": "artifacts/models/rf.joblib",
-      "artifact_mb": 11.36
+      "artifact_mb": 11.59
     },
     "Gaussian Naive Bayes": {
       "name": "Gaussian Naive Bayes",
@@ -25323,7 +25323,7 @@
     },
     {
       "file": "artifacts/models/rf.joblib",
-      "mb": 11.36
+      "mb": 11.59
     },
     {
       "file": "artifacts/models/svm.joblib",
