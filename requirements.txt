@@ -27,7 +27,11 @@ scikit-learn>=1.8.0; python_version >= "3.14"
 pandas>=2.3.3; python_version >= "3.14"
 
 # deep models (frozen AST and PANNs CNN14)
-torch>=2.4
+# Everything here runs on CPU. The default PyPI torch wheel drags in about
+# 3.2 GB of NVIDIA CUDA packages this app never touches and that a Streamlit
+# container has to download on every build; the CPU build is a fraction of that.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0+cpu
 transformers>=4.40
 safetensors>=0.4
 torchlibrosa>=0.1.0
