@@ -384,21 +384,30 @@ def fig_umap(highlight: str | None = None) -> go.Figure:
     names = class_names()
     labels = np.array(data["label"])
     x, y = np.array(data["x"]), np.array(data["y"])
+    # the AST clusters are very tight relative to a few outlying clips, so the
+    # axes are clipped to the 1st-99th percentile: without it every island is a
+    # dot and the map is unreadable
+    x0, x1 = np.percentile(x, [1, 99])
+    y0, y1 = np.percentile(y, [1, 99])
+    pad_x, pad_y = (x1 - x0) * 0.06, (y1 - y0) * 0.06
     fig = go.Figure()
     for i, name in enumerate(names):
         mask = labels == i
         fig.add_trace(go.Scattergl(
             x=x[mask], y=y[mask], mode="markers", name=name,
-            marker=dict(size=5, opacity=.85, color=PALETTE[i % len(PALETTE)],
+            marker=dict(size=6, opacity=.9, color=PALETTE[i % len(PALETTE)],
                         line=dict(width=0)),
             hovertemplate=f"{name}<extra></extra>",
             visible=True if highlight in (None, name) else "legendonly",
         ))
-    fig.update_layout(height=620, margin=dict(l=8, r=8, t=10, b=8),
+    fig.update_layout(height=720, margin=dict(l=8, r=8, t=10, b=8),
                       plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
-                      legend=dict(font=dict(size=9), itemsizing="constant"),
-                      xaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
-                      yaxis=dict(showgrid=False, zeroline=False, showticklabels=False))
+                      legend=dict(font=dict(size=9), itemsizing="constant",
+                                  orientation="v", x=1.01, y=1, xanchor="left"),
+                      xaxis=dict(showgrid=False, zeroline=False, showticklabels=False,
+                                 range=[x0 - pad_x, x1 + pad_x], scaleanchor="y", scaleratio=1),
+                      yaxis=dict(showgrid=False, zeroline=False, showticklabels=False,
+                                 range=[y0 - pad_y, y1 + pad_y]))
     return fig
 
 
@@ -522,13 +531,23 @@ def page_predict() -> None:
                 res = run_model(slug, clip)
                 b = load_bench().get(slug, {})
                 rows.append({"model": res["label"], "family": res["family"],
-                             "top 1": res["top1"], "confidence": round(res["top1_conf"] * 100, 1),
+                             "top 1": res["top1"], "confidence %": round(res["top1_conf"] * 100, 1),
                              "2nd": res["top5"][1][0], "2nd %": round(res["top5"][1][1] * 100, 1),
                              "latency (ms)": round(res["latency_ms"]),
-                             "RAM (MB)": b.get("peak_rss_mb")})
+                             "peak RAM (MB)": b.get("peak_rss_mb")})
                 progress.progress((i + 1) / len(FEATURE_KEYS), text=f"ran {slug}")
             progress.empty()
-            st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+            st.session_state["compare_rows"] = rows
+            st.session_state["compare_for"] = filename
+
+    rows = st.session_state.get("compare_rows")
+    if rows and st.session_state.get("compare_for") == filename:
+        st.markdown("#### Every model on this clip")
+        st.markdown('<p class="muted">The same five seconds through all eight models, with each '
+                    'model\'s measured latency and peak memory. The two frozen AudioSet encoders '
+                    'lead; the from-scratch CNN trails, which is what pretraining buys.</p>',
+                    unsafe_allow_html=True)
+        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
 
 def page_batch() -> None:
@@ -706,7 +725,9 @@ def page_embedding() -> None:
                     width="stretch", config={"displayModeBar": False})
     st.markdown('<p class="muted">Click a class in the legend to isolate it. Tight islands are '
                 'classes the encoder already separates; overlapping clouds are the confusions you '
-                'can also see in the confusion matrix.</p>', unsafe_allow_html=True)
+                'can also see in the confusion matrix. The axes are clipped to the 1st-99th '
+                'percentile so the tight clusters stay visible next to a few outlying clips.</p>',
+                unsafe_allow_html=True)
 
 
 def page_about() -> None:
