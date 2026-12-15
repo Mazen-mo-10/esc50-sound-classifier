@@ -7,13 +7,24 @@ librosa>=0.10
 soundfile>=0.12
 matplotlib>=3.9
 
-# pinned to the versions that wrote artifacts/models/*.joblib
-# (a different scikit-learn cannot unpickle the tree models)
-numpy==2.2.6
-pandas==2.3.3
-scipy==1.15.3
-scikit-learn==1.7.2
+# The artifacts in artifacts/models/*.joblib were written by numpy 2.2.6,
+# scipy 1.15.3, pandas 2.3.3, scikit-learn 1.7.2 and joblib 1.6.0, and a
+# different scikit-learn cannot unpickle the tree models. Those exact versions
+# are pinned wherever they have wheels. numpy 2.2.6 and scipy 1.15.3 have NO
+# cp314 wheels, so on Python 3.14 pip would have to build them from source and
+# the container dies at install time; there the newest wheeled versions are
+# used instead and the app degrades gracefully (a model that cannot be
+# unpickled shows a short message instead of taking the page down).
+numpy==2.2.6; python_version < "3.14"
+scipy==1.15.3; python_version < "3.14"
+scikit-learn==1.7.2; python_version < "3.14"
+pandas==2.3.3; python_version < "3.14"
 joblib==1.6.0
+
+numpy>=2.5.1; python_version >= "3.14"
+scipy>=1.17.0; python_version >= "3.14"
+scikit-learn>=1.8.0; python_version >= "3.14"
+pandas>=2.3.3; python_version >= "3.14"
 
 # deep models (frozen AST and PANNs CNN14)
 torch>=2.4
