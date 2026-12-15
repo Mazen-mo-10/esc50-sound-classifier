@@ -514,7 +514,9 @@ def page_predict() -> None:
         st.markdown(f'<div class="card"><div class="label">top prediction</div>'
                     f'<div class="big-pred">{result["top1"]}</div>'
                     f'<div class="sub">{result["top1_conf"] * 100:.1f}% confidence · '
-                    f'{result["latency_ms"]:.0f} ms on this machine</div></div>',
+                    f'{result["latency_ms"]:.0f} ms for this call (the first call for a model '
+                    f'also loads it, so it reads much slower than the steady-state figure '
+                    f'above)</div></div>',
                     unsafe_allow_html=True)
         st.plotly_chart(fig_top5(result["top5"]), width="stretch",
                         config={"displayModeBar": False})
