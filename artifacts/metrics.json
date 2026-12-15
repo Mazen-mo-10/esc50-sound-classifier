@@ -25302,6 +25302,10 @@
       "mb": 0.31
     },
     {
+      "file": "artifacts/models/ast_head.npz",
+      "mb": 0.31
+    },
+    {
       "file": "artifacts/models/cnn.pt",
       "mb": 0.11
     },
@@ -25320,6 +25324,10 @@
     {
       "file": "artifacts/models/panns_head.joblib",
       "mb": 0.62
+    },
+    {
+      "file": "artifacts/models/panns_head.npz",
+      "mb": 0.6
     },
     {
       "file": "artifacts/models/rf.joblib",

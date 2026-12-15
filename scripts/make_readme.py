@@ -166,6 +166,7 @@ python scripts/extract_ast.py          # frozen AST embeddings (CPU: ~1.8 s per 
 python scripts/train_ast_head.py       # head on the AST embeddings
 python scripts/extract_panns.py        # frozen PANNs CNN14 embeddings
 python scripts/train_panns_head.py     # head on the PANNs embeddings
+python scripts/export_heads.py         # the same heads as numpy, no pickle at inference
 python scripts/make_metrics.py         # merges everything into artifacts/metrics.json
 python scripts/benchmark_inference.py  # per-clip latency and peak RAM
 python scripts/build_app_assets.py     # sample clips, UMAP array, dataset summary

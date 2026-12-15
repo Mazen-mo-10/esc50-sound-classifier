@@ -226,10 +226,20 @@ def get_panns():
 
 @st.cache_resource(show_spinner=False)
 def get_head(slug: str):
+    """The head on top of a frozen encoder, as plain numpy when it is available.
+
+    The .npz carries the same numbers as the .joblib, so the deep path never
+    depends on a pickle matching the installed scikit-learn.
+    """
     import joblib
 
-    return _guarded(f"{MODEL_INFO[slug]['label']} head",
-                    lambda: joblib.load(MODEL_DIR / f"{slug}_head.joblib"))
+    label = f"{MODEL_INFO[slug]['label']} head"
+    npz = MODEL_DIR / f"{slug}_head.npz"
+    if npz.is_file():
+        from src.heads import LinearHead
+
+        return _guarded(label, lambda: LinearHead.load(npz))
+    return _guarded(label, lambda: joblib.load(MODEL_DIR / f"{slug}_head.joblib"))
 
 
 # --------------------------------------------------------------- audio io
