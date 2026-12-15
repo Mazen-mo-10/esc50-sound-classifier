@@ -1,0 +1,66 @@
+[
+  {
+    "model": "svm",
+    "seconds_per_clip": 0.001,
+    "peak_rss_mb": 496.0,
+    "parameters": 0,
+    "clips": 15,
+    "total_s": 5.6
+  },
+  {
+    "model": "logreg",
+    "seconds_per_clip": 0.0,
+    "peak_rss_mb": 451.0,
+    "parameters": 0,
+    "clips": 15,
+    "total_s": 1.5
+  },
+  {
+    "model": "rf",
+    "seconds_per_clip": 0.01,
+    "peak_rss_mb": 759.0,
+    "parameters": 0,
+    "clips": 15,
+    "total_s": 3.3
+  },
+  {
+    "model": "gnb",
+    "seconds_per_clip": 0.001,
+    "peak_rss_mb": 443.0,
+    "parameters": 0,
+    "clips": 15,
+    "total_s": 1.4
+  },
+  {
+    "model": "knn",
+    "seconds_per_clip": 0.001,
+    "peak_rss_mb": 456.0,
+    "parameters": 0,
+    "clips": 15,
+    "total_s": 1.6
+  },
+  {
+    "model": "cnn",
+    "seconds_per_clip": 0.003,
+    "peak_rss_mb": 455.0,
+    "parameters": 26770,
+    "clips": 15,
+    "total_s": 1.5
+  },
+  {
+    "model": "ast",
+    "seconds_per_clip": 2.222,
+    "peak_rss_mb": 983.0,
+    "parameters": 86187264,
+    "clips": 15,
+    "total_s": 40.3
+  },
+  {
+    "model": "panns",
+    "seconds_per_clip": 0.413,
+    "peak_rss_mb": 1109.0,
+    "parameters": 81837071,
+    "clips": 15,
+    "total_s": 10.0
+  }
+]

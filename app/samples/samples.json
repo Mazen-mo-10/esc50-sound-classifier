@@ -1,0 +1,302 @@
+[
+  {
+    "file": "00_dog.wav",
+    "label": 0,
+    "category": "dog",
+    "source": "1-100032-A-0.wav"
+  },
+  {
+    "file": "01_rooster.wav",
+    "label": 1,
+    "category": "rooster",
+    "source": "1-26806-A-1.wav"
+  },
+  {
+    "file": "02_pig.wav",
+    "label": 2,
+    "category": "pig",
+    "source": "1-208757-A-2.wav"
+  },
+  {
+    "file": "03_cow.wav",
+    "label": 3,
+    "category": "cow",
+    "source": "1-16568-A-3.wav"
+  },
+  {
+    "file": "04_frog.wav",
+    "label": 4,
+    "category": "frog",
+    "source": "1-15689-A-4.wav"
+  },
+  {
+    "file": "05_cat.wav",
+    "label": 5,
+    "category": "cat",
+    "source": "1-34094-A-5.wav"
+  },
+  {
+    "file": "06_hen.wav",
+    "label": 6,
+    "category": "hen",
+    "source": "1-18074-A-6.wav"
+  },
+  {
+    "file": "07_insects.wav",
+    "label": 7,
+    "category": "insects",
+    "source": "1-17585-A-7.wav"
+  },
+  {
+    "file": "08_sheep.wav",
+    "label": 8,
+    "category": "sheep",
+    "source": "1-121951-A-8.wav"
+  },
+  {
+    "file": "09_crow.wav",
+    "label": 9,
+    "category": "crow",
+    "source": "1-103298-A-9.wav"
+  },
+  {
+    "file": "10_rain.wav",
+    "label": 10,
+    "category": "rain",
+    "source": "1-17367-A-10.wav"
+  },
+  {
+    "file": "11_sea_waves.wav",
+    "label": 11,
+    "category": "sea_waves",
+    "source": "1-28135-A-11.wav"
+  },
+  {
+    "file": "12_crackling_fire.wav",
+    "label": 12,
+    "category": "crackling_fire",
+    "source": "1-17150-A-12.wav"
+  },
+  {
+    "file": "13_crickets.wav",
+    "label": 13,
+    "category": "crickets",
+    "source": "1-57316-A-13.wav"
+  },
+  {
+    "file": "14_chirping_birds.wav",
+    "label": 14,
+    "category": "chirping_birds",
+    "source": "1-100038-A-14.wav"
+  },
+  {
+    "file": "15_water_drops.wav",
+    "label": 15,
+    "category": "water_drops",
+    "source": "1-12653-A-15.wav"
+  },
+  {
+    "file": "16_wind.wav",
+    "label": 16,
+    "category": "wind",
+    "source": "1-137296-A-16.wav"
+  },
+  {
+    "file": "17_pouring_water.wav",
+    "label": 17,
+    "category": "pouring_water",
+    "source": "1-118559-A-17.wav"
+  },
+  {
+    "file": "18_toilet_flush.wav",
+    "label": 18,
+    "category": "toilet_flush",
+    "source": "1-20736-A-18.wav"
+  },
+  {
+    "file": "19_thunderstorm.wav",
+    "label": 19,
+    "category": "thunderstorm",
+    "source": "1-101296-A-19.wav"
+  },
+  {
+    "file": "20_crying_baby.wav",
+    "label": 20,
+    "category": "crying_baby",
+    "source": "1-187207-A-20.wav"
+  },
+  {
+    "file": "21_sneezing.wav",
+    "label": 21,
+    "category": "sneezing",
+    "source": "1-26143-A-21.wav"
+  },
+  {
+    "file": "22_clapping.wav",
+    "label": 22,
+    "category": "clapping",
+    "source": "1-104089-A-22.wav"
+  },
+  {
+    "file": "23_breathing.wav",
+    "label": 23,
+    "category": "breathing",
+    "source": "1-18631-A-23.wav"
+  },
+  {
+    "file": "24_coughing.wav",
+    "label": 24,
+    "category": "coughing",
+    "source": "1-19111-A-24.wav"
+  },
+  {
+    "file": "25_footsteps.wav",
+    "label": 25,
+    "category": "footsteps",
+    "source": "1-155858-A-25.wav"
+  },
+  {
+    "file": "26_laughing.wav",
+    "label": 26,
+    "category": "laughing",
+    "source": "1-1791-A-26.wav"
+  },
+  {
+    "file": "27_brushing_teeth.wav",
+    "label": 27,
+    "category": "brushing_teeth",
+    "source": "1-17092-A-27.wav"
+  },
+  {
+    "file": "28_snoring.wav",
+    "label": 28,
+    "category": "snoring",
+    "source": "1-20545-A-28.wav"
+  },
+  {
+    "file": "29_drinking_sipping.wav",
+    "label": 29,
+    "category": "drinking_sipping",
+    "source": "1-17295-A-29.wav"
+  },
+  {
+    "file": "30_door_wood_knock.wav",
+    "label": 30,
+    "category": "door_wood_knock",
+    "source": "1-101336-A-30.wav"
+  },
+  {
+    "file": "31_mouse_click.wav",
+    "label": 31,
+    "category": "mouse_click",
+    "source": "1-118206-A-31.wav"
+  },
+  {
+    "file": "32_keyboard_typing.wav",
+    "label": 32,
+    "category": "keyboard_typing",
+    "source": "1-137-A-32.wav"
+  },
+  {
+    "file": "33_door_wood_creaks.wav",
+    "label": 33,
+    "category": "door_wood_creaks",
+    "source": "1-51805-A-33.wav"
+  },
+  {
+    "file": "34_can_opening.wav",
+    "label": 34,
+    "category": "can_opening",
+    "source": "1-101404-A-34.wav"
+  },
+  {
+    "file": "35_washing_machine.wav",
+    "label": 35,
+    "category": "washing_machine",
+    "source": "1-21896-A-35.wav"
+  },
+  {
+    "file": "36_vacuum_cleaner.wav",
+    "label": 36,
+    "category": "vacuum_cleaner",
+    "source": "1-100210-A-36.wav"
+  },
+  {
+    "file": "37_clock_alarm.wav",
+    "label": 37,
+    "category": "clock_alarm",
+    "source": "1-13613-A-37.wav"
+  },
+  {
+    "file": "38_clock_tick.wav",
+    "label": 38,
+    "category": "clock_tick",
+    "source": "1-21934-A-38.wav"
+  },
+  {
+    "file": "39_glass_breaking.wav",
+    "label": 39,
+    "category": "glass_breaking",
+    "source": "1-20133-A-39.wav"
+  },
+  {
+    "file": "40_helicopter.wav",
+    "label": 40,
+    "category": "helicopter",
+    "source": "1-172649-A-40.wav"
+  },
+  {
+    "file": "41_chainsaw.wav",
+    "label": 41,
+    "category": "chainsaw",
+    "source": "1-116765-A-41.wav"
+  },
+  {
+    "file": "42_siren.wav",
+    "label": 42,
+    "category": "siren",
+    "source": "1-31482-A-42.wav"
+  },
+  {
+    "file": "43_car_horn.wav",
+    "label": 43,
+    "category": "car_horn",
+    "source": "1-17124-A-43.wav"
+  },
+  {
+    "file": "44_engine.wav",
+    "label": 44,
+    "category": "engine",
+    "source": "1-18527-A-44.wav"
+  },
+  {
+    "file": "45_train.wav",
+    "label": 45,
+    "category": "train",
+    "source": "1-119125-A-45.wav"
+  },
+  {
+    "file": "46_church_bells.wav",
+    "label": 46,
+    "category": "church_bells",
+    "source": "1-13571-A-46.wav"
+  },
+  {
+    "file": "47_airplane.wav",
+    "label": 47,
+    "category": "airplane",
+    "source": "1-11687-A-47.wav"
+  },
+  {
+    "file": "48_fireworks.wav",
+    "label": 48,
+    "category": "fireworks",
+    "source": "1-115545-A-48.wav"
+  },
+  {
+    "file": "49_hand_saw.wav",
+    "label": 49,
+    "category": "hand_saw",
+    "source": "1-18810-A-49.wav"
+  }
+]

@@ -1,0 +1,11 @@
+# dataset audio and the caches built from it (see scripts/download_data.py)
+data/audio/
+data/processed/
+*.zip
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+results/cnn_folds.pt

@@ -1,0 +1,9 @@
+model,kind,accuracy_mean,accuracy_std,f1_macro_mean,runtime_s,artifact
+AST transfer (frozen encoder + logistic head),deep,0.9535,0.0176,0.9515,1.7,artifacts/models/ast_head.joblib
+PANNs CNN14 (frozen) + logistic head,deep,0.9155,0.0162,0.9142,6.4,artifacts/models/panns_head.joblib
+Support Vector Machine (RBF),classical,0.6005,0.0222,0.5885,9.9,artifacts/models/svm.joblib
+Logistic Regression,classical,0.5990,0.0327,0.5912,5.9,artifacts/models/logreg.joblib
+Random Forest (300 trees),classical,0.5545,0.0146,0.5241,47.3,artifacts/models/rf.joblib
+Gaussian Naive Bayes,classical,0.4095,0.0228,0.3681,0.1,artifacts/models/gnb.joblib
+K-Nearest Neighbours (k=5),classical,0.4080,0.0142,0.3848,0.2,artifacts/models/knn.joblib
+Small CNN (log-mel),deep,0.3735,0.0655,0.3468,1102.3,artifacts/models/cnn.pt

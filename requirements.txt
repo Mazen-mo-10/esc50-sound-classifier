@@ -1,0 +1,24 @@
+# app runtime
+streamlit>=1.40
+plotly>=5.22
+
+# audio and features
+numpy>=2.0
+pandas>=2.2
+scipy>=1.13
+librosa>=0.10
+soundfile>=0.12
+matplotlib>=3.9
+
+# classical models
+scikit-learn>=1.5
+joblib>=1.4
+
+# deep models (frozen AST and PANNs CNN14)
+torch>=2.4
+transformers>=4.40
+panns-inference>=0.1.1
+safetensors>=0.4
+
+# training extras (not needed to run the app)
+umap-learn>=0.5
