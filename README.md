@@ -48,11 +48,15 @@ ESC-50, from the dataset's own repository:
 40 clips per class, and the official metadata `meta/esc50.csv`
 with the five predefined folds (fold 1: 400 clips, fold 2: 400 clips, fold 3: 400 clips, fold 4: 400 clips, fold 5: 400 clips).
 
-The audio is not committed. Get it with:
+The full 2000-clip dataset is not committed. `scripts/download_data.py` fetches it:
 
 ```bash
 python scripts/download_data.py          # ~616 MB, writes data/audio + data/meta/esc50.csv
 ```
+
+What is committed is the official metadata in `data/meta/esc50.csv` and the 50 sample
+clips in `app/samples/`, one per class, so the app's random-clip and batch pages run
+without the dataset.
 
 Licence: ESC-50 is released under CC BY-NC 3.0 by Karol J. Piczak. The 50 sample
 clips in `app/samples/` come from it and carry the same licence.
@@ -96,6 +100,9 @@ Training time for the two frozen encoders is the head only. Their embeddings wer
 computed once (about 80 minutes for AST at 1.8-3.0 s per clip, 14 minutes for PANNs
 at 0.42 s per clip on one CPU core) and cached under `data/processed/`, which is not
 committed.
+
+An eighth model, a small CNN trained from scratch on the log-mel images, was trained and
+measured but is not part of the app comparison; its numbers are in the appendix.
 
 ## Artifacts
 

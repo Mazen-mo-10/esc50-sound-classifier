@@ -660,6 +660,9 @@ def page_predict() -> None:
                     unsafe_allow_html=True)
         st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True,
                      column_config=COMPARE_COLUMNS)
+        st.markdown('<p class="muted">Gaussian NB\'s probabilities are badly calibrated, so its '
+                    'confidence is not comparable to the other models; its accuracy is the second '
+                    'lowest measured here.</p>', unsafe_allow_html=True)
 
 
 def page_batch() -> None:
