@@ -1,9 +1,14 @@
 """Second pretrained backbone: PANNs CNN14 (AudioSet), used frozen.
 
 The official PANNs checkpoint is hosted on Zenodo, which refuses downloads from
-this machine, so the weights are fetched from the Hugging Face mirror
-`nicofarr/panns_Cnn14` (same Cnn14 architecture, AudioSet-trained, mAP 0.431)
-and loaded into the reference `panns_inference` Cnn14 definition.
+some networks, so the weights are fetched from the Hugging Face mirror
+`nicofarr/panns_Cnn14` (the same Cnn14 architecture, AudioSet-trained, mAP
+0.431) and loaded into the vendored architecture in `src/panns_cnn14.py`.
+
+The app deliberately does not import the `panns_inference` package: it reads a
+label csv at import time and downloads it with `wget` when it is missing, which
+fails on hosts where that download is blocked. Vendoring the architecture keeps
+the runtime dependency to torch and torchlibrosa, with no data files to fetch.
 
 Like AST, the encoder stays frozen: every clip becomes one 2048-number
 embedding and only a small head on top is trained.
@@ -29,9 +34,8 @@ PANNS_PROGRESS = PROCESSED_DIR / "panns_embeddings_progress.json"
 
 
 def ensure_panns_checkpoint(verbose: bool = True) -> Path:
-    """Make sure a panns-format checkpoint exists locally (converting the mirror once)."""
+    """Make sure a torch checkpoint of the AudioSet weights exists locally."""
     import torch
-    from panns_inference.models import Cnn14
 
     if PANNS_CKPT.is_file() and PANNS_CKPT.stat().st_size > 3e8:
         return PANNS_CKPT
@@ -39,7 +43,10 @@ def ensure_panns_checkpoint(verbose: bool = True) -> Path:
     from safetensors.torch import load_file
     from urllib.request import urlretrieve
 
+    from .panns_cnn14 import build_cnn14
+
     raw = Path(os.path.expanduser("~/panns_data/panns_cnn14.safetensors"))
+    raw.parent.mkdir(parents=True, exist_ok=True)
     if not raw.is_file() or raw.stat().st_size < 3e8:
         if verbose:
             print(f"downloading {PANNS_MIRROR}")
@@ -48,13 +55,7 @@ def ensure_panns_checkpoint(verbose: bool = True) -> Path:
     # the mirror wraps the encoder in a `backbone` attribute: strip that prefix
     if all(k.startswith("backbone.") for k in sd):
         sd = {k[len("backbone."):]: v for k, v in sd.items()}
-    model = Cnn14(sample_rate=PANNS_SR, window_size=1024, hop_size=320, mel_bins=64,
-                  fmin=50, fmax=14000, classes_num=527)
-    missing, unexpected = model.load_state_dict(sd, strict=False)
-    if verbose:
-        print(f"panns weights: {len(missing)} missing, {len(unexpected)} unexpected keys")
-    if len(missing) > 8:
-        raise RuntimeError(f"panns checkpoint does not match Cnn14: {missing[:8]}")
+    model = build_cnn14(sd)          # raises if the checkpoint does not match
     PANNS_CKPT.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"model": model.state_dict()}, PANNS_CKPT)
     if verbose:
@@ -63,20 +64,30 @@ def ensure_panns_checkpoint(verbose: bool = True) -> Path:
 
 
 def load_panns():
+    """Frozen Cnn14 encoder in eval mode, ready for one clip at a time."""
     import torch
-    from panns_inference import AudioTagging
+
+    from .panns_cnn14 import Cnn14
 
     torch.set_num_threads(1)
-    return AudioTagging(checkpoint_path=str(ensure_panns_checkpoint()), device="cpu")
+    model = Cnn14()
+    state = torch.load(ensure_panns_checkpoint(), map_location="cpu", weights_only=False)
+    model.load_state_dict(state["model"])
+    model.eval()
+    return model
 
 
-def panns_embedding(y: np.ndarray, sr: int, tagger) -> np.ndarray:
+def panns_embedding(y: np.ndarray, sr: int, model) -> np.ndarray:
+    """2048-number embedding of one clip."""
     import librosa
+    import torch
 
     if sr != PANNS_SR:
         y = librosa.resample(np.asarray(y, dtype=np.float32), orig_sr=sr, target_sr=PANNS_SR)
-    _, emb = tagger.inference(y[None, :])
-    return np.asarray(emb, dtype=np.float32)[0]
+    batch = torch.from_numpy(np.asarray(y, dtype=np.float32)[None, :])
+    with torch.no_grad():
+        out = model(batch)
+    return out["embedding"].numpy()[0].astype(np.float32)
 
 
 def build_panns_embeddings(df: pd.DataFrame, cache_path: Path = PANNS_CACHE,
@@ -98,11 +109,11 @@ def build_panns_embeddings(df: pd.DataFrame, cache_path: Path = PANNS_CACHE,
             print(f"all {len(df)} PANNs embeddings cached in {cache_path.name}")
         return emb
 
-    tagger = load_panns()
+    model = load_panns()
     t0 = time.time()
     for n, (i, path) in enumerate(todo, start=1):
         y, sr = load_audio(path)
-        emb[i] = panns_embedding(y, sr, tagger)
+        emb[i] = panns_embedding(y, sr, model)
         done.append(df["filename"].iloc[i])
         if n % 25 == 0 or n == len(todo):
             np.save(cache_path, emb)

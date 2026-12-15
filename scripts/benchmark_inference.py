@@ -92,9 +92,9 @@ def bench(slug: str) -> dict:
         else:
             from src.pretrained import load_panns, panns_embedding
 
-            tagger = load_panns()
-            embed = lambda y, sr: panns_embedding(y, sr, tagger)
-            n_params = int(sum(p.numel() for p in tagger.model.parameters()))
+            model = load_panns()
+            embed = lambda y, sr: panns_embedding(y, sr, model)
+            n_params = int(sum(p.numel() for p in model.parameters()))
         ys = [_load(p) for p in paths]
         embed(*ys[0])                              # warm up
         t = time.time()
