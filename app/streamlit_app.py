@@ -38,6 +38,30 @@ SAMPLES_DIR = APP_DIR / "samples"
 st.set_page_config(page_title="ESC-50 Sound Lab", page_icon="🔊", layout="wide",
                    initial_sidebar_state="expanded")
 
+# Column widths keep both tables inside a 1280 px window: the model name gets the
+# room it needs, the measured numbers stay narrow, and the last column is never
+# pushed off the right edge.
+COMPARE_COLUMNS = {
+    "model": st.column_config.TextColumn("model", width=290),
+    "top 1": st.column_config.TextColumn("top 1", width=90),
+    "conf %": st.column_config.NumberColumn("conf %", width=65, format="%.1f"),
+    "2nd": st.column_config.TextColumn("2nd", width=90),
+    "2nd %": st.column_config.NumberColumn("2nd %", width=65, format="%.1f"),
+    "latency ms": st.column_config.NumberColumn("latency ms", width=70),
+    "RAM MB": st.column_config.NumberColumn("RAM MB", width=70),
+}
+
+COMPARISON_COLUMNS = {
+    "model": st.column_config.TextColumn("model", width=290),
+    "family": st.column_config.TextColumn("family", width=70),
+    "acc %": st.column_config.NumberColumn("acc %", width=55, format="%.1f"),
+    "std %": st.column_config.NumberColumn("std %", width=50, format="%.1f"),
+    "macro F1": st.column_config.NumberColumn("macro F1", width=60, format="%.3f"),
+    "train s": st.column_config.NumberColumn("train s", width=55),
+    "infer s": st.column_config.NumberColumn("infer s", width=60, format="%.3f"),
+    "RAM MB": st.column_config.NumberColumn("RAM MB", width=65),
+}
+
 # ----------------------------------------------------------------- content
 MODEL_INFO = {
     "ast": {"label": "AST (frozen) + logistic head", "metrics_name": "AST transfer (frozen encoder + logistic head)", "family": "deep",
@@ -89,12 +113,13 @@ hr { margin: 1.9rem 0 1.4rem 0; border-color: rgba(255,255,255,.08); }
   background: linear-gradient(180deg, #141B2B 0%, #111726 100%);
   border: 1px solid rgba(255,255,255,.07);
   border-radius: 14px;
-  padding: 1.15rem 1.3rem 1.25rem 1.3rem;
+  padding: 1.15rem .8rem 1.25rem .8rem;
   margin: .35rem 0 1rem 0;
 }
 .card .label { font-size: .72rem; letter-spacing: .12em; text-transform: uppercase;
   color: #6EE7D7; font-weight: 600; margin-bottom: .5rem; }
-.card .value { font-size: 1.9rem; font-weight: 600; color: #F2F5FB; line-height: 1.1; }
+.card .value { font-size: 1.45rem; font-weight: 600; color: #F2F5FB; line-height: 1.15;
+  white-space: nowrap; }
 .card .sub { font-size: .84rem; color: #93A0BB; margin-top: .35rem; }
 
 .pill { display: inline-block; padding: .18rem .6rem; border-radius: 999px;
@@ -362,10 +387,12 @@ def fig_waveform(raw_y: np.ndarray, raw_sr: int, window: float = DURATION) -> go
     fig.add_trace(go.Scattergl(x=t[::step], y=y[::step], mode="lines",
                                line=dict(color="#5EEAD4", width=1), name="waveform"))
     fig.add_vrect(x0=0, x1=min(window, float(t[-1]) if len(t) else window),
-                  fillcolor="rgba(94,234,212,.10)", line_width=0,
-                  annotation_text="the 5 s the model hears", annotation_position="top right",
-                  annotation_font=dict(size=10, color="#5EEAD4"))
-    fig.update_layout(height=170, margin=dict(l=8, r=8, t=26, b=8), showlegend=False,
+                  fillcolor="rgba(94,234,212,.10)", line_width=0)
+    # the label lives in the chart title, above the plotting rectangle, so it can
+    # never sit on top of the trace or run into the right frame
+    fig.update_layout(height=190, margin=dict(l=8, r=8, t=42, b=8), showlegend=False,
+                      title=dict(text="the 5 s the model hears", x=1, xanchor="right",
+                                 font=dict(size=11, color="#5EEAD4")),
                       plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
                       xaxis=dict(title="seconds", gridcolor="rgba(255,255,255,.06)"),
                       yaxis=dict(gridcolor="rgba(255,255,255,.06)"))
@@ -607,17 +634,17 @@ def page_predict() -> None:
                 res = run_model(slug, clip)
                 b = load_bench().get(slug, {})
                 if res.get("error"):
-                    rows.append({"model": res["label"], "family": res["family"],
-                                 "top 1": "unavailable", "confidence %": None,
+                    rows.append({"model": res["label"],
+                                 "top 1": "unavailable", "conf %": None,
                                  "2nd": "-", "2nd %": None,
-                                 "latency (ms)": None, "peak RAM (MB)": b.get("peak_rss_mb")})
+                                 "latency ms": None, "RAM MB": b.get("peak_rss_mb")})
                 else:
-                    rows.append({"model": res["label"], "family": res["family"],
+                    rows.append({"model": res["label"],
                                  "top 1": res["top1"],
-                                 "confidence %": round(res["top1_conf"] * 100, 1),
+                                 "conf %": round(res["top1_conf"] * 100, 1),
                                  "2nd": res["top5"][1][0], "2nd %": round(res["top5"][1][1] * 100, 1),
-                                 "latency (ms)": round(res["latency_ms"]),
-                                 "peak RAM (MB)": b.get("peak_rss_mb")})
+                                 "latency ms": round(res["latency_ms"]),
+                                 "RAM MB": b.get("peak_rss_mb")})
                 progress.progress((i + 1) / len(FEATURE_KEYS), text=f"ran {slug}")
             progress.empty()
             st.session_state["compare_rows"] = rows
@@ -631,7 +658,8 @@ def page_predict() -> None:
                     'lead the hand-crafted features by a wide margin, which is what pretraining '
                     'buys.</p>',
                     unsafe_allow_html=True)
-        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True,
+                     column_config=COMPARE_COLUMNS)
 
 
 def page_batch() -> None:
@@ -822,15 +850,15 @@ def page_comparison() -> None:
         rows.append({
             "model": row["name"],
             "family": row["kind"],
-            "accuracy %": round(row["accuracy_mean"] * 100, 1),
+            "acc %": round(row["accuracy_mean"] * 100, 1),
             "std %": round(row["accuracy_std"] * 100, 1),
             "macro F1": round(row["f1_macro_mean"], 3),
-            "training time (s)": round(row["runtime_s"]),
-            "inference / clip (s)": b.get("seconds_per_clip"),
-            "peak RAM (MB)": b.get("peak_rss_mb"),
-            "artifact (MB)": row.get("artifact_mb"),
+            "train s": round(row["runtime_s"]),
+            "infer s": b.get("seconds_per_clip"),
+            "RAM MB": b.get("peak_rss_mb"),
         })
-    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True,
+                 column_config=COMPARISON_COLUMNS)
     st.markdown('<p class="muted">Training time for the two frozen encoders is the head only; '
                 'their embeddings were computed once (about 80 minutes for AST, 14 minutes for '
                 'PANNs on one CPU core) and cached. Inference time and RAM were measured per model '
